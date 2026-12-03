@@ -1,4 +1,6 @@
 import { apiRequest } from "./client";
+import { tripFromBackend, type BackendTrip } from "./trips.api";
+import type { Trip } from "../types";
 
 export interface PlannerRequest {
   origin: string;
@@ -36,6 +38,8 @@ export interface TripPlan {
   distanceKm: number | null;
   routeDescription: string | null;
   status: TripPlanStatus;
+  /** Set once the plan has been saved as a trip. */
+  tripId: string | null;
   daysDetail: TripPlanDay[];
 }
 
@@ -63,6 +67,7 @@ interface BackendTripPlan {
   distance_km: number | null;
   route_description: string | null;
   status: TripPlanStatus;
+  trip_id: number | null;
   days_detail: BackendTripPlanDay[];
 }
 
@@ -80,6 +85,7 @@ function toFrontend(p: BackendTripPlan): TripPlan {
     distanceKm: p.distance_km,
     routeDescription: p.route_description,
     status: p.status,
+    tripId: p.trip_id != null ? String(p.trip_id) : null,
     daysDetail: p.days_detail
       .slice()
       .sort((a, b) => a.day_number - b.day_number)
@@ -117,4 +123,22 @@ export async function generatePlan(payload: PlannerRequest): Promise<TripPlan> {
 export async function listPlans(): Promise<TripPlan[]> {
   const result = await apiRequest<BackendTripPlan[]>("/api/v1/planner");
   return result.map(toFrontend);
+}
+
+export async function savePlanAsTrip(
+  planId: string,
+  input: { startDate: string; title?: string; generatePacking: boolean },
+): Promise<Trip> {
+  const result = await apiRequest<BackendTrip>(
+    `/api/v1/planner/${planId}/save-as-trip`,
+    {
+      method: "POST",
+      body: {
+        start_date: input.startDate,
+        title: input.title?.trim() || undefined,
+        generate_packing: input.generatePacking,
+      },
+    },
+  );
+  return tripFromBackend(result);
 }

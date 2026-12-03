@@ -1,7 +1,7 @@
 import { apiRequest } from "./client";
 import type { DestinationStatus, Trip } from "../types";
 
-interface BackendTrip {
+export interface BackendTrip {
   id: number;
   user_id: number;
   title: string;
@@ -20,7 +20,7 @@ interface Page<T> {
   meta: { page: number; page_size: number; total: number; total_pages: number };
 }
 
-function toFrontend(t: BackendTrip): Trip {
+export function tripFromBackend(t: BackendTrip): Trip {
   return {
     id: String(t.id),
     title: t.title,
@@ -28,7 +28,10 @@ function toFrontend(t: BackendTrip): Trip {
     startDate: t.start_date,
     endDate: t.end_date,
     status: t.status,
-    coverImageUrl: t.cover_image_url ?? "",
+    // Same placeholder rule as the Add Trip form, so a trip without a cover never renders a broken image.
+    coverImageUrl:
+      t.cover_image_url ||
+      `https://picsum.photos/seed/${encodeURIComponent(t.title)}/900/650`,
     notes: t.notes ?? undefined,
     driveFolderUrl: t.drive_folder_url ?? undefined,
     role: t.role ?? "owner",
@@ -52,7 +55,7 @@ export async function listTrips(): Promise<Trip[]> {
   const result = await apiRequest<Page<BackendTrip>>(
     "/api/v1/trips?page_size=100",
   );
-  return result.data.map(toFrontend);
+  return result.data.map(tripFromBackend);
 }
 
 export async function createTrip(payload: Partial<Trip>): Promise<Trip> {
@@ -60,7 +63,7 @@ export async function createTrip(payload: Partial<Trip>): Promise<Trip> {
     method: "POST",
     body: toBackend(payload),
   });
-  return toFrontend(result);
+  return tripFromBackend(result);
 }
 
 export async function updateTrip(
@@ -71,7 +74,7 @@ export async function updateTrip(
     method: "PUT",
     body: toBackend(payload),
   });
-  return toFrontend(result);
+  return tripFromBackend(result);
 }
 
 export async function deleteTrip(id: string): Promise<void> {

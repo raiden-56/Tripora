@@ -88,4 +88,5 @@ class TripPlanOut(BaseModel):
     distance_km: float | None
     route_description: str | None
     status: GenerationStatus
+    trip_id: int | None = None
     days_detail: list[TripPlanDayOut]

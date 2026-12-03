@@ -94,8 +94,8 @@ local API on SQLite.
 
 | Feature | Status |
 |---|---|
-| Itinerary builder / day editor on a trip (+ "save planner result as trip") | Missing |
-| Smart packing list | Missing (checklist tab is a stub) |
+| Itinerary builder / day editor on a trip (+ "save planner result as trip") | ✅ Done — trip Itinerary tab, Planner "Save as trip" |
+| Smart packing list | ✅ Done — trip Packing tab (replaces the checklist stub) |
 | Planned trip budget vs actual | Missing (only expense-splitting exists) |
 | Weather on trips | Placeholder only |
 | Calendar view of trips | Missing |
@@ -166,8 +166,12 @@ decisions; Phase 3 and 4 do.
 - [ ] 2.14 Docs: update ARCHITECTURE/README to reality.
 
 ### Phase 3 — New features (needs your prioritisation)
-- Itinerary day editor on trips (convert a Planner plan into a trip itinerary).
-- Packing list (generated from trip length/type, editable).
+- [x] Itinerary day editor on trips (convert a Planner plan into a trip itinerary).
+      `/trips/{id}/itinerary` (CRUD, per-day reorder, import a plan) and
+      `POST /planner/{plan_id}/save-as-trip`; owner/editor write, viewer read.
+- [x] Packing list (generated from trip length/type, editable).
+      `/trips/{id}/packing` (CRUD, `generate` from trip length + trip types inferred from
+      destinations, `unpack-all`). Tests: `tests/backend/test_trip_planning.py`.
 - Weather on upcoming trips (Open-Meteo — free, no key).
 - Calendar view.
 - Real AI for Canvas AI / travel stories / planner (e.g. Claude API — needs a key).

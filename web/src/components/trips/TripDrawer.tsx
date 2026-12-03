@@ -3,10 +3,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   Banknote,
   Calendar,
-  Check,
   CloudSun,
   FolderOpen,
-  ListChecks,
   MapPin,
   Plus,
   Users,
@@ -17,8 +15,25 @@ import { StatusBadge } from "../common/StatusBadge";
 import { EmptyState } from "../common/EmptyState";
 import { TripExpensesTab } from "./TripExpensesTab";
 import { TripCollaboratorsTab } from "./TripCollaboratorsTab";
+import { TripItineraryTab } from "./TripItineraryTab";
+import { TripPackingTab } from "./TripPackingTab";
 
-type Tab = "overview" | "checklist" | "budget" | "expenses" | "collaborators";
+type Tab =
+  | "overview"
+  | "itinerary"
+  | "packing"
+  | "budget"
+  | "expenses"
+  | "collaborators";
+
+const TABS: Tab[] = [
+  "overview",
+  "itinerary",
+  "packing",
+  "budget",
+  "expenses",
+  "collaborators",
+];
 
 function daysUntil(dateStr: string) {
   return Math.ceil((new Date(dateStr).getTime() - Date.now()) / 86400000);
@@ -33,7 +48,6 @@ export function TripDrawer({
 }) {
   const trips = useAppStore((s) => s.trips);
   const destinations = useAppStore((s) => s.destinations);
-  const toggleChecklistItem = useAppStore((s) => s.toggleChecklistItem);
   const [tab, setTab] = useState<Tab>("overview");
 
   const trip = trips.find((t) => t.id === tripId);
@@ -50,7 +64,6 @@ export function TripDrawer({
 
   const countdown =
     trip.status === "planned" ? daysUntil(trip.startDate) : null;
-  const checklistDone = trip.checklist?.filter((c) => c.done).length ?? 0;
   const totalPlanned = trip.budget?.reduce((s, b) => s + b.planned, 0) ?? 0;
   const totalActual = trip.budget?.reduce((s, b) => s + b.actual, 0) ?? 0;
 
@@ -115,12 +128,12 @@ export function TripDrawer({
           </div>
 
           <div className="px-5 mt-4 flex gap-1 border-b border-ink/8 dark:border-white/10 overflow-x-auto">
-            {(["overview", "checklist", "budget", "expenses", "collaborators"] as Tab[]).map(
+            {TABS.map(
               (t) => (
                 <button
                   key={t}
                   onClick={() => setTab(t)}
-                  className={`px-3 py-2 text-sm font-medium border-b-2 -mb-px capitalize transition ${tab === t ? "border-forest-500 text-forest-600 dark:text-forest-400" : "border-transparent text-ink-soft dark:text-white/50"}`}
+                  className={`shrink-0 px-2.5 py-2 text-[13px] font-medium border-b-2 -mb-px capitalize transition ${tab === t ? "border-forest-500 text-forest-600 dark:text-forest-400" : "border-transparent text-ink-soft dark:text-white/50"}`}
                 >
                   {t}
                 </button>
@@ -181,49 +194,9 @@ export function TripDrawer({
               </div>
             )}
 
-            {tab === "checklist" && (
-              <div>
-                {trip.checklist && trip.checklist.length > 0 ? (
-                  <>
-                    <div className="flex items-center gap-2 mb-4">
-                      <ListChecks size={14} className="text-forest-500" />
-                      <p className="text-xs text-ink-soft dark:text-white/50">
-                        {checklistDone}/{trip.checklist.length} complete
-                      </p>
-                    </div>
-                    <div className="flex flex-col gap-2">
-                      {trip.checklist.map((item) => (
-                        <button
-                          key={item.id}
-                          onClick={() => toggleChecklistItem(trip.id, item.id)}
-                          className="flex items-center gap-3 p-3 rounded-xl border border-ink/8 dark:border-white/10 text-left hover:border-forest-400 transition"
-                        >
-                          <span
-                            className={`w-5 h-5 rounded-md flex items-center justify-center border shrink-0 ${item.done ? "bg-forest-500 border-forest-500" : "border-ink/25 dark:border-white/25"}`}
-                          >
-                            {item.done && (
-                              <Check size={12} className="text-white" />
-                            )}
-                          </span>
-                          <span
-                            className={`text-sm ${item.done ? "line-through text-ink-soft dark:text-white/40" : ""}`}
-                          >
-                            {item.label}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                ) : (
-                  <EmptyState
-                    compact
-                    icon={<ListChecks size={20} />}
-                    title="No checklist items"
-                    description="No checklist items yet for this trip."
-                  />
-                )}
-              </div>
-            )}
+            {tab === "itinerary" && <TripItineraryTab key={trip.id} trip={trip} />}
+
+            {tab === "packing" && <TripPackingTab key={trip.id} trip={trip} />}
 
             {tab === "budget" && (
               <div>

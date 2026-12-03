@@ -1,11 +1,22 @@
 import { useEffect, useState } from "react";
-import { Compass, Loader2, MapPinned, Route, Sparkles, UtensilsCrossed } from "lucide-react";
+import {
+  CalendarPlus,
+  CheckCircle2,
+  Compass,
+  Loader2,
+  MapPinned,
+  Route,
+  Sparkles,
+  UtensilsCrossed,
+} from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { TopBar } from "../components/layout/TopBar";
 import { EmptyState } from "../components/common/EmptyState";
 import * as plannerApi from "../api/planner.api";
 import type { TripPlan } from "../api/planner.api";
 import { useAppStore } from "../store/useAppStore";
+import { ApiError } from "../api/client";
 
 const TRAVEL_STYLES = ["Relaxed", "Balanced", "Packed", "Adventure", "Luxury", "Budget"];
 const INTEREST_OPTIONS = [
@@ -37,6 +48,12 @@ export default function Planner() {
   const [plans, setPlans] = useState<TripPlan[]>([]);
   const [loadingPlans, setLoadingPlans] = useState(true);
   const [activePlan, setActivePlan] = useState<TripPlan | null>(null);
+  const navigate = useNavigate();
+
+  function markSaved(planId: string, tripId: string) {
+    setPlans((prev) => prev.map((p) => (p.id === planId ? { ...p, tripId } : p)));
+    setActivePlan((p) => (p && p.id === planId ? { ...p, tripId } : p));
+  }
 
   useEffect(() => {
     plannerApi
@@ -280,6 +297,15 @@ export default function Planner() {
                 </div>
               </div>
 
+              <SaveAsTrip
+                key={activePlan.id}
+                plan={activePlan}
+                onSaved={(tripId) => markSaved(activePlan.id, tripId)}
+                onOpenTrip={(tripId) =>
+                  navigate("/app/trips", { state: { openTripId: tripId } })
+                }
+              />
+
               <div className="space-y-5">
                 {activePlan.daysDetail.map((day) => (
                   <div key={day.dayNumber} className="flex gap-4">
@@ -308,5 +334,136 @@ export default function Planner() {
         </div>
       </div>
     </div>
+  );
+}
+
+function isoDate(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function SaveAsTrip({
+  plan,
+  onSaved,
+  onOpenTrip,
+}: {
+  plan: TripPlan;
+  onSaved: (tripId: string) => void;
+  onOpenTrip: (tripId: string) => void;
+}) {
+  const pushToast = useAppStore((s) => s.pushToast);
+  const trips = useAppStore((s) => s.trips);
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState(`${plan.destinationName} trip`);
+  const [startDate, setStartDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    return isoDate(d);
+  });
+  const [generatePacking, setGeneratePacking] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  // The plan may point at a trip that has since been deleted.
+  const savedTrip = plan.tripId ? trips.find((t) => t.id === plan.tripId) : undefined;
+
+  if (savedTrip) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6 p-3.5 rounded-2xl bg-forest-50 dark:bg-white/5 border border-forest-400/30">
+        <p className="flex items-center gap-2 text-sm">
+          <CheckCircle2 size={16} className="text-forest-500" />
+          Saved as <span className="font-semibold">{savedTrip.title}</span>
+        </p>
+        <button
+          onClick={() => onOpenTrip(savedTrip.id)}
+          className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-ink text-white dark:bg-white dark:text-ink"
+        >
+          Open trip
+        </button>
+      </div>
+    );
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!startDate) return;
+    setSaving(true);
+    try {
+      const trip = await plannerApi.savePlanAsTrip(plan.id, { title, startDate, generatePacking });
+      useAppStore.setState((s) => ({ trips: [...s.trips, trip] }));
+      useAppStore.getState().recomputeAchievements();
+      onSaved(trip.id);
+      pushToast("Trip created with your day-by-day itinerary.", "success");
+    } catch (err) {
+      pushToast(err instanceof ApiError ? err.message : "Could not save this plan as a trip.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="mb-6 flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold bg-forest-500 hover:bg-forest-600 text-white transition"
+      >
+        <CalendarPlus size={15} /> Save as trip
+      </button>
+    );
+  }
+
+  const inputClass =
+    "w-full px-3 py-2 rounded-lg border border-ink/12 dark:border-white/15 bg-transparent text-sm outline-none focus:border-forest-400";
+
+  return (
+    <form
+      onSubmit={save}
+      className="mb-6 p-4 rounded-2xl border border-ink/8 dark:border-white/10 flex flex-col gap-3"
+    >
+      <p className="text-sm font-semibold">Turn this plan into a trip</p>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <label className="text-xs text-ink-soft dark:text-white/50 flex flex-col gap-1">
+          Trip name
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            maxLength={150}
+            className={inputClass}
+          />
+        </label>
+        <label className="text-xs text-ink-soft dark:text-white/50 flex flex-col gap-1">
+          Start date ({plan.days} day{plan.days === 1 ? "" : "s"})
+          <input
+            type="date"
+            required
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            className={inputClass}
+          />
+        </label>
+      </div>
+      <label className="flex items-center gap-2 text-xs text-ink-soft dark:text-white/60">
+        <input
+          type="checkbox"
+          checked={generatePacking}
+          onChange={(e) => setGeneratePacking(e.target.checked)}
+        />
+        Also create a suggested packing list
+      </label>
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-ink-soft hover:bg-ink/5 dark:hover:bg-white/10"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={saving || !startDate}
+          className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-ink text-white dark:bg-white dark:text-ink disabled:opacity-50"
+        >
+          {saving ? "Saving…" : "Create trip"}
+        </button>
+      </div>
+    </form>
   );
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Clock, Plane, Plus } from "lucide-react";
+import { useLocation } from "react-router-dom";
 import { TopBar } from "../components/layout/TopBar";
 import { TripCard } from "../components/trips/TripCard";
 import { AddTripModal } from "../components/trips/AddTripModal";
@@ -26,7 +27,11 @@ export default function UpcomingTrips() {
   const moveToPlanned = useAppStore((s) => s.moveToPlanned);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTrip, setEditingTrip] = useState<Trip | null>(null);
-  const [openTripId, setOpenTripId] = useState<string | null>(null);
+  // Other pages (e.g. Planner → "Save as trip") can open a trip directly via router state.
+  const location = useLocation();
+  const [openTripId, setOpenTripId] = useState<string | null>(
+    (location.state as { openTripId?: string } | null)?.openTripId ?? null,
+  );
 
   const upcoming = trips
     .filter((t) => t.status === "planned")
